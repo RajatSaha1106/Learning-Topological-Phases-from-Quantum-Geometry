@@ -1,0 +1,40 @@
+\relax 
+\@writefile{toc}{\contentsline {section}{\numberline {1}Introduction}{1}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {2}Related Work}{1}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {3}Method}{1}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces KMRM, 150 held-out Hamiltonians. Left: classifier confusion for $C_{\rm  occ}$. Centre: Chern numbers of the other open gaps. Right: integral of the predicted occupied curvature against the exact $C_{\rm  occ}$.}}{2}{}\protected@file@percent }
+\newlabel{fig:kmrm}{{1}{2}{}{figure.1}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces Held-out results of the three stages.}}{2}{}\protected@file@percent }
+\newlabel{tab:res}{{1}{2}{}{table.1}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {4}Dataset and Experimental Setup}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {5}Results}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {6}Analysis and Limitations}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {7}Conclusion}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {A}Derivations}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {B}Attempt 1: Generalized QWZ}{5}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces QWZ mass scan. Neither the classifier (accuracy 0.466; chance 0.333) nor the integrated curvature follows the exact Chern number.}}{5}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {C}Attempt 2: BHZ}{5}{}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces BHZ: PhysicsQGTNet on 68 held-out Hamiltonians (best checkpoint).}}{5}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces Exact spin-up QGT fields for $C_\uparrow =0,+1,-1$ (left to right).}}{5}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces Left: exact, predicted and error maps for a held-out Hamiltonian with $C_\uparrow =-1$ ($\hat  C_{\rm  int}=-1.013$). Right: $M_0$ scan through the transitions at $M_0=0,4,8$; classifier and exact $C_\uparrow $, integrated predicted curvature, direct gap.}}{6}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces Training history (classification switches on near epoch 20, after the QGT loss converges) and test confusion matrix.}}{6}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {6}{\ignorespaces Ribbon spectra of the spin-up block: edge states cross the gap for $C_\uparrow =1$ and not for $C_\uparrow =0$.}}{7}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {D}Attempt 3: Eight-Band Kane--Mele--Rice--Mele}{7}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {7}{\ignorespaces Bands along $\Gamma XMY\Gamma $, coloured by $\langle s_z\rangle $, and the half-filling gap $E_5-E_4$ for four reference phases.}}{7}{}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces Lattice QGT of $P_{\rm  occ}$ against the Kubo formula (max relative error).}}{7}{}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {4}{\ignorespaces Reference phases: three independent Chern numbers.}}{7}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {8}{\ignorespaces Left: the lattice QGT converges to the Kubo result as $N_k^{-2}$. Right: occupied metric and curvature of the $C=+2$ phase; $\mathrm  {tr}\,g-|\Omega |\ge 0$ everywhere.}}{8}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {9}{\ignorespaces Hybrid Wannier centres of the four occupied bands; the total centre (red) winds $C_{\rm  occ}$ times. This agrees with the link-variable $C_{\rm  occ}$ on 60/60 dataset samples.}}{8}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {10}{\ignorespaces (a) Solvable limit in the $(\lambda _v,M_{\rm  AF})$ plane, with analytic boundaries dashed. (b) Dimerization against Haldane flux: all five classes appear, and Chern phases become trivial one spin sector at a time as $\delta $ grows; these boundaries have no closed form.}}{9}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {11}{\ignorespaces Dataset: class balance, half-filling gap by class, closed-form formula against the exact label (70/1000 differ), and how often each internal gap is open.}}{9}{}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {5}{\ignorespaces Dataset statistics by class.}}{9}{}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {6}{\ignorespaces Open gaps and their Chern numbers (all 1000 samples).}}{9}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {12}{\ignorespaces MultibandQGTNet. A band-agnostic $1\times 1$ stem, periodic U-Net with attention bridge, positive-semidefinite metric head, seven curvature maps and a $7\times 5$ Chern-vector head.}}{10}{}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {7}{\ignorespaces Training configuration.}}{10}{}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {8}{\ignorespaces Held-out test set (150 Hamiltonians, 30 per class).}}{10}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {13}{\ignorespaces Training history. Classification stays at chance (0.2) until epoch $\approx 35$ and then rises sharply; the rounded curvature integral improves steadily from the start.}}{10}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {14}{\ignorespaces Exact, predicted and error fields of two held-out Hamiltonians. Left: $C_{\rm  occ}=-2$, correct (integral $-1.962$) although the curvature peak is smoothed. Right: a $C_{\rm  occ}=0$ sample misclassified as $+1$ (integral $0.472$).}}{11}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {15}{\ignorespaces Dimerization scan from the $C=-2$ phase. Shaded: half-filling gap below the training threshold $0.25t$.}}{11}{}\protected@file@percent }
+\newlabel{fig:scan}{{15}{11}{}{figure.15}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {16}{\ignorespaces Ribbon spectra coloured by weight on the lower edge. The net lower-edge chirality is $-C_{\rm  occ}$ at all five Fermi energies tested; the QSH-like and dimer phases have none.}}{11}{}\protected@file@percent }
+\gdef \@abspage@last{11}

@@ -1,0 +1,399 @@
+\documentclass[10pt,twocolumn]{article}
+\usepackage[margin=0.7in]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{float}
+\graphicspath{{figs/}}
+\title{Learning Topological Phases from Quantum Geometry:\\
+Physics-Informed Networks from Two to Eight Bands}
+\author{Rajat Shuvra Saha \\ CS460/660 - Machine Learning}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Chern numbers are global properties of Bloch bands, while the quantum geometric tensor (QGT) is local in momentum. We ask whether a network can predict the QGT field of a Hamiltonian and recover its topology by integrating the predicted Berry curvature. We trained physics-informed U-Nets with periodic convolutions, attention and losses built on exact identities, in three stages. A first model on random two-band Hamiltonians failed on the QWZ model (accuracy 0.47) because of a validation bug. On 450 BHZ Hamiltonians the corrected model is exact on 68 held-out samples. Finally, MultibandQGTNet predicts the metric of the four occupied bands and seven gap-resolved curvatures of an eight-band Kane--Mele--Rice--Mele model with broken time reversal. On 150 held-out Hamiltonians it classifies the occupied Chern number $C_{\rm occ}\in\{-2,\dots,2\}$ with accuracy 0.90, and the integrated curvature agrees in 0.89 of cases. Local geometry thus carries the topology beyond two bands, with errors concentrated near small gaps.
+\end{abstract}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.8\textwidth]{kmrm_test_eval.png}
+\caption{KMRM, 150 held-out Hamiltonians. Left: classifier confusion for $C_{\rm occ}$. Centre: Chern numbers of the other open gaps. Right: integral of the predicted occupied curvature against the exact $C_{\rm occ}$.}
+\label{fig:kmrm}
+\end{figure*}
+
+\section{Introduction}
+The Chern number $C$ classifies an insulating band and is an integral over the whole Brillouin zone (BZ). The quantum metric $g_{ab}(\mathbf k)$ and Berry curvature $\Omega(\mathbf k)$, the real and imaginary parts of the QGT, are local, yet $C=\frac1{2\pi}\int_{\rm BZ}\Omega\,d^2k$. A model that predicts the local geometry therefore predicts the topology in a way that can be checked by integration, unlike a black-box classifier. This matters for screening materials, where invariants are costly to compute.
+\textbf{Research question:} can a supervised, physics-informed network map a Hamiltonian on a $k$-grid to its QGT fields and recover the Chern number from the predicted geometry, and does this survive the step from two bands to many?
+
+\section{Related Work}
+Our base paper, Wu \emph{et al.}~[1], showed with unsupervised learning that the topology of fractional Chern insulators is encoded in local quantum geometry. Numerically, $C$ is computed exactly from link variables on a discrete BZ~[7] or from the winding of Wannier centres~[8]. Open is whether a network can predict the \emph{full} QGT field, for several occupied bands, and derive the invariant from it.
+
+\section{Method}
+\textbf{Geometry.} For the projector $P$ onto the occupied bands, $Q_{ab}=\mathrm{Tr}[P\,\partial_aP\,\partial_bP]$, $g_{ab}=\mathrm{Re}\,Q_{ab}$, $\Omega=-2\,\mathrm{Im}\,Q_{12}$. $Q$ is a Gram matrix, so $\det g\ge\Omega^2/4$, with equality for a single band of a two-level system. Derivations are in Appendix~A.
+
+\textbf{Two bands (QWZ, BHZ).} For $h=\mathbf d\cdot\boldsymbol\sigma$ the input is 19 channels built from $\mathbf d$ and $\hat{\mathbf d}$ (with derivatives); the output is the four QGT maps and $C$-logits. PhysicsQGTNet (1.03\,M parameters) is a three-level U-Net with circular padding (the BZ is a torus), a full-resolution local branch and self-attention at the bottleneck. The loss combines field error, the identity $\det g=\Omega^2/4$, the integral $\hat C_{\rm int}=\frac{\Delta k^2}{2\pi}\sum_{\mathbf k}\hat\Omega$ against the label, and cross-entropy.
+
+\textbf{Eight bands (KMRM).} The final model is a honeycomb Kane--Mele layer~[4] with Rashba coupling and a period-two Rice--Mele dimerization $\delta$~[5], which doubles the cell: column$\,\otimes\,$sublattice$\,\otimes\,$spin gives eight bands, four occupied. Time reversal is broken by a Haldane flux $\lambda_H$~[6] and exchange fields, so $C_{\rm occ}\in\{-2,\dots,2\}$. There is no $\hat{\mathbf d}$, so the input is the 64 Pauli-string components $h_{abc}=\frac18\mathrm{Tr}[(\tau_a{\otimes}\sigma_b{\otimes}s_c)H]$, their $k$-derivatives, the eight energies and the gaps (71 non-zero channels); no eigenvector enters. Targets are the occupied metric and the curvatures $\Omega^{(n)}$ of the lowest $n$ bands for each open gap $n=1,\dots,7$. MultibandQGTNet (1.69\,M parameters) keeps the U-Net design, adds a band-agnostic $1{\times}1$ stem, produces $g=LL^{\mathsf T}$ from a Cholesky factor (positive semidefinite by construction) and has a $7\times5$ Chern-vector classifier. The loss sums metric and $\mathrm{asinh}$-curvature errors, the Chern integrals, cross-entropy and the one-sided bound $\mathrm{ReLU}(\hat\Omega^2/4-\det\hat g)$, with closed gaps masked. All models use AdamW with cosine decay in PyTorch~[9].
+
+\section{Dataset and Experimental Setup}
+\textbf{QWZ:} 225 random multi-harmonic two-band Hamiltonians on a $40^2$ grid, tested on a QWZ mass scan~[3]. \textbf{BHZ}~[2]: 450 Hamiltonians, 150 per class $C_\uparrow\in\{-1,0,1\}$, $32^2$ grid, gap $\ge0.35$. \textbf{KMRM:} 1000 Hamiltonians, 200 per class, $32^2$ grid, half-filling gap $\ge0.25t$. Labels come from link variables~[7] and are kept only if unchanged on a $64^2$ grid. Training uses two exact augmentations, a momentum shift and the time-reversal conjugate $H(-\mathbf k)^*$, which maps $C\to-C$.
+Splits are stratified over whole Hamiltonians, never $k$-points (70/15/15\,\%; KMRM 700/150/150). Normalization uses training data only, and the checkpoint is chosen on validation loss.
+\textbf{Metrics:} field losses, classifier accuracy, and accuracy of the rounded $\hat C_{\rm int}$. \textbf{Baselines:} the exact numerics; the QWZ-stage model; for KMRM, the closed-form Chern number of the spin-conserving undimerized limit (Haldane formula per spin), applied to the sampled parameters.
+
+
+\begin{table}[t]
+\centering\small
+\caption{Held-out results of the three stages.}
+\label{tab:res}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & QWZ & BHZ & KMRM\\
+\midrule
+Bands / occupied & 2 / 1 & 2 / 1 & 8 / 4\\
+Classes & 3 & 3 & 5\\
+Test Hamiltonians & scan & 68 & 150\\
+Classifier accuracy & 0.466 & 1.00 & 0.900\\
+Rounded $\hat C_{\rm int}$ & -- & 1.00 & 0.887\\
+$|\hat C_{\rm int}-C|$ (mean) & -- & -- & 0.187\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\section{Results}
+Table~\ref{tab:res} summarizes the three stages. The QWZ model did not learn the topology (Appendix~B). On BHZ, classifier and curvature integral are both exact on all 68 test Hamiltonians, and the $M_0$ scan reproduces the transitions (Appendix~C). For KMRM (Fig.~\ref{fig:kmrm}), $C_{\rm occ}=\pm2$ are classified almost perfectly, while most errors mix $0$ and $\pm1$. All 127 other open gaps and 93\,\% of band-group Chern numbers are correct, and the curvature-bound loss is $6.5\times10^{-5}$, so the predicted pair is a valid QGT. The closed-form baseline misses 70 of 1000 labels because dimerization, Rashba and Zeeman terms move phase boundaries; the network reaches similar accuracy from $H(\mathbf k)$ alone. On a dimerization path from $C=-2$, never seen as a path, both read-outs follow $-2\to-1\to0$ wherever the gap exceeds the training threshold (Appendix~D).
+
+
+
+
+
+\section{Analysis and Limitations}
+\textbf{From failure to method.} The QWZ model reported a validation loss of exactly zero: the evaluator averaged a key that was never filled, so over-fitting went unseen. A working split, a controlled family with exact labels, a gap filter and the Chern-integral loss fixed this on BHZ.
+\textbf{Errors.} Predicted curvature is smoother than the exact field at hot spots (Appendix~D); away from small gaps the integral is still correct, but near them weight is lost and $C=0$ samples drift toward $\pm1$. Class $0$ is hardest because it mixes trivial, quantum-spin-Hall-like and dimer insulators with very different curvature.
+\textbf{Not established.} For BHZ the inputs contain $\hat{\mathbf d}$, so the network learns a known formula. All tests come from the training family on a fixed grid, gapless samples are excluded, internal gaps rarely carry non-zero Chern numbers, and we did not train a plain CNN without physics terms. Real materials are untested.
+
+\section{Conclusion}
+Yes: a physics-informed U-Net recovers the topology from predicted local geometry. It is exact for two-band BHZ and reaches 0.90 accuracy for the eight occupied-band problem with broken time reversal, where no closed-form input exists and the metric is positive semidefinite by construction. The contribution is a pipeline in which the invariant follows from a predicted QGT. Future work: sharper curvature near small gaps, learned baselines, and Wannier Hamiltonians of real materials, which the code already reads.
+
+\section*{Acknowledgements}
+We thank Dr Subhankar Mishra (CS460 instructor) for his support with the timeline, Dr Kush Saha for guidance on the physics and the choice of Hamiltonians, and our coursemates for their questions. Data were generated with NumPy; models were built in PyTorch.
+
+\section*{Code and Data Availability}
+The notebooks used to generate the data and run these models are segregated into separate files corresponding each of the Model Hamiltonian.
+The entire project's essentials are available under the MIT License, in the following GitHub Repository:
+\url{https://github.com/RajatSaha1106/Learning-Topological-Phases-from-Quantum-Geometry}
+\section*{References}
+{\small\setlength{\parindent}{0pt}\setlength{\parskip}{1pt}
+\hangindent=1.5em\makebox[1.5em][l]{[1]}A.-K. Wu \emph{et al.}, \emph{npj Comput.\ Mater.} \textbf{12}, 280 (2026).
+
+\hangindent=1.5em\makebox[1.5em][l]{[2]}B.~A. Bernevig, T.~L. Hughes, S.-C. Zhang, \emph{Science} \textbf{314}, 1757 (2006).
+
+\hangindent=1.5em\makebox[1.5em][l]{[3]}X.-L. Qi, Y.-S. Wu, S.-C. Zhang, \emph{Phys.\ Rev.\ B} \textbf{74}, 085308 (2006).
+
+\hangindent=1.5em\makebox[1.5em][l]{[4]}C.~L. Kane, E.~J. Mele, \emph{Phys.\ Rev.\ Lett.} \textbf{95}, 226801 (2005).
+
+\hangindent=1.5em\makebox[1.5em][l]{[5]}M.~J. Rice, E.~J. Mele, \emph{Phys.\ Rev.\ Lett.} \textbf{49}, 1455 (1982).
+
+\hangindent=1.5em\makebox[1.5em][l]{[6]}F.~D.~M. Haldane, \emph{Phys.\ Rev.\ Lett.} \textbf{61}, 2015 (1988).
+
+\hangindent=1.5em\makebox[1.5em][l]{[7]}T. Fukui, Y. Hatsugai, H. Suzuki, \emph{J.\ Phys.\ Soc.\ Jpn.} \textbf{74}, 1674 (2005).
+
+\hangindent=1.5em\makebox[1.5em][l]{[8]}A.~A. Soluyanov, D. Vanderbilt, \emph{Phys.\ Rev.\ B} \textbf{83}, 235401 (2011).
+
+\hangindent=1.5em\makebox[1.5em][l]{[9]}A. Paszke \emph{et al.}, ``PyTorch,'' NeurIPS, 2019.
+
+}
+
+%% ===================================================================
+\onecolumn
+\appendix
+
+\section{Derivations}
+
+\textbf{A.1 Two-band QGT.} For $h=\mathbf d\cdot\boldsymbol\sigma$ the lower-band projector is $P=\frac12(1-\hat{\mathbf d}\cdot\boldsymbol\sigma)$, so $\partial_iP=-\frac12\,\mathbf e_i\cdot\boldsymbol\sigma$ with $\mathbf e_i\equiv\partial_i\hat{\mathbf d}$, and
+\begin{equation*}
+Q_{ij}=\mathrm{Tr}[P\,\partial_iP\,\partial_jP]=\tfrac18\,\mathrm{Tr}\big[(1-\hat{\mathbf d}\cdot\boldsymbol\sigma)(\mathbf e_i\cdot\boldsymbol\sigma)(\mathbf e_j\cdot\boldsymbol\sigma)\big].
+\end{equation*}
+With $(\mathbf a\cdot\boldsymbol\sigma)(\mathbf b\cdot\boldsymbol\sigma)=\mathbf a\cdot\mathbf b+i(\mathbf a\times\mathbf b)\cdot\boldsymbol\sigma$, $\mathrm{Tr}\,\sigma_a=0$ and $\mathrm{Tr}\,\sigma_a\sigma_b=2\delta_{ab}$, the two traces are $2\,\mathbf e_i\cdot\mathbf e_j$ and $2i\,\hat{\mathbf d}\cdot(\mathbf e_i\times\mathbf e_j)$. Hence
+\begin{equation}
+Q_{ij}=\tfrac14\,\mathbf e_i\cdot\mathbf e_j-\tfrac{i}{4}\,\hat{\mathbf d}\cdot(\mathbf e_i\times\mathbf e_j),\qquad
+g_{ij}=\tfrac14\,\mathbf e_i\cdot\mathbf e_j,\qquad
+\Omega_{xy}=-2\,\mathrm{Im}\,Q_{xy}=\tfrac12\,\hat{\mathbf d}\cdot(\mathbf e_x\times\mathbf e_y).
+\end{equation}
+For one band, $Q_{ij}=\langle\partial_iu|(1-P)|\partial_ju\rangle$ and $\Omega_{xy}=\partial_xA_y-\partial_yA_x$ with $\mathbf A=i\langle u|\nabla u\rangle$, the usual Berry curvature.
+
+\textbf{A.2 The identity $\det g=\Omega^2/4$.} Because $|\hat{\mathbf d}|=1$, $\mathbf e_x$ and $\mathbf e_y$ are tangent to the unit sphere, so $\mathbf e_x\times\mathbf e_y\parallel\hat{\mathbf d}$ and $|\mathbf e_x\times\mathbf e_y|=2|\Omega_{xy}|$. By Lagrange's identity,
+\begin{equation}
+\det g=\tfrac1{16}\big(|\mathbf e_x|^2|\mathbf e_y|^2-(\mathbf e_x\cdot\mathbf e_y)^2\big)=\tfrac1{16}|\mathbf e_x\times\mathbf e_y|^2=\tfrac14\Omega_{xy}^2 .
+\end{equation}
+
+\textbf{A.3 Multiband bound.} For a rank-$r$ projector let $A_a=(1-P)\,\partial_aP\,P$. Since $P\,\partial_aP\,P=0$, $\partial_aP=A_a+A_a^\dagger$ and $Q_{ab}=\mathrm{Tr}[A_a^\dagger A_b]$, a Gram matrix. $Q$ is Hermitian and positive semidefinite, with $Q_{12}=g_{12}-\frac i2\Omega$, so
+\begin{equation}
+g_{11},g_{22}\ge0,\qquad \det Q=g_{11}g_{22}-g_{12}^2-\tfrac14\Omega^2\ge0,\qquad \mathrm{tr}\,g\ge|\Omega|\ \Rightarrow\ \tfrac1{2\pi}\!\int\!\mathrm{tr}\,g\,d^2k\ge|C| .
+\end{equation}
+MultibandQGTNet writes $g=LL^{\mathsf T}$, $L=\begin{pmatrix}a&0\\b&c\end{pmatrix}$ with $a,c=\mathrm{softplus}(\cdot)$, so $g\succeq0$ exactly, and penalizes only $\mathrm{ReLU}(\hat\Omega^{(4)2}/4-\det\hat g)$. For the occupied projector the Kubo form
+\begin{equation}
+Q^{\rm occ}_{ab}=\sum_{n\le4<m}\frac{\langle u_n|\partial_aH|u_m\rangle\langle u_m|\partial_bH|u_n\rangle}{(E_n-E_m)^2}
+\end{equation}
+shows that the geometry is a local function of $H$, $\partial_{\mathbf k}H$ and the spectrum, which motivates the Pauli-string, velocity and energy inputs.
+
+\textbf{A.4 BHZ Chern number from TRIM masses.} By Eq.~(1), $C=\frac1{4\pi}\int\hat{\mathbf d}\cdot(\mathbf e_x\times\mathbf e_y)\,d^2k$ is the degree of $\hat{\mathbf d}:T^2\to S^2$. The poles $\pm\hat z$ are reached only where $d_x=d_y=0$, i.e.\ at $K\in\{\Gamma,X,Y,M\}$, where $\hat{\mathbf d}=\mathrm{sgn}(m_K)\hat z$. Near $K$, $(d_x,d_y)\approx(A_x\cos K_x\,\delta k_x,A_y\cos K_y\,\delta k_y)$, with orientation $s_K=(+,-,-,+)$ for $A_xA_y>0$. Averaging the preimage counts of the two poles,
+\begin{equation}
+C_\uparrow=\tfrac12\sum_Ks_K\,\mathrm{sgn}(m_K)=\tfrac12\big[\mathrm{sgn}\,m_\Gamma+\mathrm{sgn}\,m_M-\mathrm{sgn}\,m_X-\mathrm{sgn}\,m_Y\big],
+\end{equation}
+with $m_\Gamma=M_0$, $m_{X,Y}=M_0-4B_{x,y}$, $m_M=M_0-4(B_x+B_y)$. Since $h_\downarrow(\mathbf k)=h_\uparrow^*(-\mathbf k)$, $C_\downarrow=-C_\uparrow$ and $\nu=|C_\uparrow|\bmod2$.
+
+\textbf{A.5 KMRM solvable limit (baseline).} For $\delta=\Delta_c=\lambda_R=M_z=0$, $s_z$ is conserved and each spin block is a Haldane model~[6] with flux $h_s=\lambda_H+s\lambda_{\rm SO}$ and mass $m_s=\lambda_v+sM_{\rm AF}$. Its Dirac masses are $m_s\mp3\sqrt3h_s$ at the two valleys, so
+\begin{equation}
+C_s=\tfrac12\big[\mathrm{sgn}(m_s-3\sqrt3h_s)-\mathrm{sgn}(m_s+3\sqrt3h_s)\big]=-\mathrm{sgn}(h_s)\,\Theta\big(3\sqrt3|h_s|-|m_s|\big),\qquad C_{\rm occ}=C_\uparrow+C_\downarrow .
+\end{equation}
+With time reversal ($\lambda_H=M_{\rm AF}=M_z=0$) the curvature is odd in $\mathbf k$ and every Chern number vanishes; a non-zero $C$ needs a time-reversal-breaking term. Dimerization, Rashba and Zeeman terms move the boundaries, and the formula then has no exact counterpart.
+
+\textbf{A.6 Chern vector.} For an open gap $n$ ($E_{n+1}>E_n$ everywhere) the projector $P_{\le n}$ onto the lowest $n$ bands is smooth and
+\begin{equation}
+C^{(n)}=\frac1{2\pi}\int\Omega^{(n)}\,d^2k,\qquad \Omega^{(n)}=-2\,\mathrm{Im}\,\mathrm{Tr}[P_{\le n}\partial_1P_{\le n}\partial_2P_{\le n}],\qquad C_{(m,n]}=C^{(n)}-C^{(m)},
+\end{equation}
+is invariant under $U(n)$ rotations, so it is defined even where bands $1,\dots,n$ cross. $C^{(4)}=C_{\rm occ}$; band-group Chern numbers are differences between open gaps.
+
+\textbf{A.7 Discrete Chern numbers.} With an $8\times r$ frame $W(\mathbf k)$, links $U_i=\det L_i/|\det L_i|$, $L_i=W^\dagger(\mathbf c)W(\mathbf c+\delta k\,\hat e_i)$, the plaquette flux $F=-\arg[U_1(\mathbf c)U_2(\mathbf c{+}\hat 1)U_1^*(\mathbf c{+}\hat 2)U_2^*(\mathbf c)]$ sums to an exact integer, $C=\frac1{2\pi}\sum F$, because every link enters twice with opposite sign~[7]. The metric follows from $r-\|L\|_F^2=g_{ab}\Delta k_a\Delta k_b+O(\delta k^4)$. The network's own read-out is the Riemann sum $\hat C_{\rm int}=\frac{\delta k^2}{2\pi}\sum_{\mathbf k}\hat\Omega$, which is accurate only when $\delta k$ resolves the curvature peak, whose width scales with the gap.
+
+\textbf{A.8 Exact augmentations.} A momentum shift $H'(\mathbf k)=H(\mathbf k-\mathbf q)$, i.e.\ $T'_{\mathbf R}=T_{\mathbf R}e^{-i\mathbf q\cdot\mathbf R}$, translates every field and keeps every $C^{(n)}$. The conjugate $H'(\mathbf k)=H(-\mathbf k)^*$, i.e.\ $T'_{\mathbf R}=T^*_{\mathbf R}$, has eigenvectors $u_n(-\mathbf k)^*$, so $g'(\mathbf k)=g(-\mathbf k)$, $\Omega'^{(n)}(\mathbf k)=-\Omega^{(n)}(-\mathbf k)$ and $\mathbf C'=-\mathbf C$; inputs transform as $h'_{abc}(\mathbf k)=(-1)^{n_y}h_{abc}(-\mathbf k)$ with $n_y$ the number of $\sigma_y$ factors. Both were checked to machine precision ($<4\times10^{-16}$).
+
+%% -------------------------------------------------------------------
+\section{Attempt 1: Generalized QWZ}
+The first model was trained on 225 random two-band Hamiltonians with several Fourier harmonics ($40\times40$ grid) and tested on the exact QWZ model. Training metrics converged, but the validation loss was identically zero because the evaluator averaged an unfilled key; the model over-fitted unnoticed.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\textwidth]{qwz_scan.png}
+\caption{QWZ mass scan. Neither the classifier (accuracy 0.466; chance 0.333) nor the integrated curvature follows the exact Chern number.}
+\end{figure}
+
+%% -------------------------------------------------------------------
+\section{Attempt 2: BHZ}
+
+\begin{table}[H]
+\centering\small
+\caption{BHZ: PhysicsQGTNet on 68 held-out Hamiltonians (best checkpoint).}
+\begin{tabular}{@{}lclc@{}}
+\toprule
+Metric & Value & Metric & Value\\
+\midrule
+Total loss & 0.00428 & QGT MSE & 0.00184\\
+QGT loss & 0.00177 & Chern-integral MSE & 0.00867\\
+Geometry loss & 0.00115 & Rounded $\hat C_{\rm int}$ correct & 68/68\\
+Topology loss & 0.00025 & $\mathbb Z_2$ index correct & 68/68\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.32\textwidth]{bhz_exact_C0.png}\hfill
+\includegraphics[width=0.32\textwidth]{bhz_exact_Cp1.png}\hfill
+\includegraphics[width=0.32\textwidth]{bhz_exact_Cm1.png}
+\caption{Exact spin-up QGT fields for $C_\uparrow=0,+1,-1$ (left to right).}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\textwidth]{bhz_test_sample.png}\hfill
+\includegraphics[width=0.36\textwidth]{bhz_mass_scan.png}
+\caption{Left: exact, predicted and error maps for a held-out Hamiltonian with $C_\uparrow=-1$ ($\hat C_{\rm int}=-1.013$). Right: $M_0$ scan through the transitions at $M_0=0,4,8$; classifier and exact $C_\uparrow$, integrated predicted curvature, direct gap.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\textwidth]{bhz_training.png}\hfill
+\includegraphics[width=0.3\textwidth]{bhz_confusion.png}
+\caption{Training history (classification switches on near epoch 20, after the QGT loss converges) and test confusion matrix.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.45\textwidth]{bhz_ribbon_C1.png}\hfill
+\includegraphics[width=0.45\textwidth]{bhz_ribbon_C0.png}
+\caption{Ribbon spectra of the spin-up block: edge states cross the gap for $C_\uparrow=1$ and not for $C_\uparrow=0$.}
+\end{figure}
+
+%% -------------------------------------------------------------------
+\section{Attempt 3: Eight-Band Kane--Mele--Rice--Mele}
+
+\subsection*{D.1 Model, checks and data}
+Dimer bonds carry hopping $t(1+2\delta)$ and the others $t(1-\delta)$, so the total hopping per site is fixed; $\Delta_c$ staggers the two columns. Structural checks passed: Hermiticity (error 0), periodicity ($10^{-15}$), exact folding to the primitive cell at $\delta=\Delta_c=0$ ($2\times10^{-15}$), and time reversal broken only by $\lambda_H$, $M_{\rm AF}$, $M_z$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{kmrm_bands.png}
+\caption{Bands along $\Gamma XMY\Gamma$, coloured by $\langle s_z\rangle$, and the half-filling gap $E_5-E_4$ for four reference phases.}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\begin{minipage}[t]{0.47\textwidth}\centering
+\caption{Lattice QGT of $P_{\rm occ}$ against the Kubo formula (max relative error).}
+\begin{tabular}{@{}rccccc@{}}
+\toprule
+$N_k$ & $g_{11}$ & $g_{12}$ & $g_{22}$ & $\Omega$ & $C$\\
+\midrule
+16 & 0.0709 & 0.1712 & 0.0599 & 0.0192 & 2\\
+32 & 0.0187 & 0.0501 & 0.0156 & 0.0056 & 2\\
+64 & 0.0048 & 0.0130 & 0.0039 & 0.0015 & 2\\
+128 & 0.0012 & 0.0033 & 0.0010 & 0.0004 & 2\\
+\bottomrule
+\end{tabular}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.5\textwidth}\centering
+\caption{Reference phases: three independent Chern numbers.}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Phase & Links & Formula & Winding & Gap\\
+\midrule
+$C=+2$ & 2 & 2 & 2 & 1.17\\
+$C=+1$ & 1 & 1 & 1 & 1.77\\
+$C=-1$ & $-1$ & $-1$ & $-1$ & 1.74\\
+$C=-2$ & $-2$ & $-2$ & $-2$ & 0.94\\
+QSH-like & 0 & 0 & 0 & 1.62\\
+Trivial & 0 & 0 & 0 & 0.49\\
+Dimer & 0 & $-2$ & 0 & 0.55\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.4\textwidth]{kmrm_kubo.png}\hfill
+\includegraphics[width=0.56\textwidth]{kmrm_qgt_Cp2.png}
+\caption{Left: the lattice QGT converges to the Kubo result as $N_k^{-2}$. Right: occupied metric and curvature of the $C=+2$ phase; $\mathrm{tr}\,g-|\Omega|\ge0$ everywhere.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{kmrm_wannier.png}
+\caption{Hybrid Wannier centres of the four occupied bands; the total centre (red) winds $C_{\rm occ}$ times. This agrees with the link-variable $C_{\rm occ}$ on 60/60 dataset samples.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\textwidth]{kmrm_phase_diagrams.png}
+\caption{(a) Solvable limit in the $(\lambda_v,M_{\rm AF})$ plane, with analytic boundaries dashed. (b) Dimerization against Haldane flux: all five classes appear, and Chern phases become trivial one spin sector at a time as $\delta$ grows; these boundaries have no closed form.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{kmrm_dataset.png}
+\caption{Dataset: class balance, half-filling gap by class, closed-form formula against the exact label (70/1000 differ), and how often each internal gap is open.}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\begin{minipage}[t]{0.47\textwidth}\centering
+\caption{Dataset statistics by class.}
+\begin{tabular}{@{}rcccc@{}}
+\toprule
+$C_{\rm occ}$ & Mean gap & Min gap & Mean $\delta$ & Strong dimer\\
+\midrule
+$-2$ & 0.515 & 0.250 & 0.098 & 0\\
+$-1$ & 0.645 & 0.251 & 0.122 & 0\\
+$0$ & 0.831 & 0.255 & 0.258 & 63\\
+$+1$ & 0.670 & 0.254 & 0.123 & 1\\
+$+2$ & 0.523 & 0.251 & 0.111 & 0\\
+\bottomrule
+\end{tabular}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.5\textwidth}\centering
+\caption{Open gaps and their Chern numbers (all 1000 samples).}
+\begin{tabular}{@{}rcccccc@{}}
+\toprule
+Gap & Open & $-2$ & $-1$ & $0$ & $+1$ & $+2$\\
+\midrule
+1 & 293 & 0 & 0 & 293 & 0 & 0\\
+2 & 114 & 0 & 0 & 114 & 0 & 0\\
+3 & 96 & 0 & 8 & 81 & 7 & 0\\
+4 & 1000 & 200 & 200 & 200 & 200 & 200\\
+5 & 83 & 0 & 0 & 79 & 4 & 0\\
+6 & 121 & 0 & 0 & 121 & 0 & 0\\
+7 & 279 & 0 & 0 & 279 & 0 & 0\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{table}
+
+\subsection*{D.2 Network, training and evaluation}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{kmrm_architecture.png}
+\caption{MultibandQGTNet. A band-agnostic $1\times1$ stem, periodic U-Net with attention bridge, positive-semidefinite metric head, seven curvature maps and a $7\times5$ Chern-vector head.}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\begin{minipage}[t]{0.42\textwidth}\centering
+\caption{Training configuration.}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Parameters & 1{,}685{,}597\\
+Input / target channels & 71 / 10\\
+Optimizer & AdamW, lr $10^{-3}$\\
+ Weight decay & $10^{-4}$\\
+Batch; epochs & 16; $\le100$, patience 20\\
+Loss weights & metric 1, curvature 2,\\
+ & Chern 1, classifier 0.5,\\
+ & bound 0.25\\
+Stopped / best epoch & 82 / 62 (1693\,s, CPU)\\
+\bottomrule
+\end{tabular}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.55\textwidth}\centering
+\caption{Held-out test set (150 Hamiltonians, 30 per class).}
+\begin{tabular}{@{}lc|lccc@{}}
+\toprule
+Metric & Value & $C_{\rm occ}$ & Prec. & Rec. & F1\\
+\midrule
+Metric loss & 0.0014 & $-2$ & 1.00 & 1.00 & 1.00\\
+Curvature loss & 0.0244 & $-1$ & 0.96 & 0.90 & 0.93\\
+Chern loss & 0.120 & $0$ & 0.79 & 0.77 & 0.78\\
+Bound loss & $6.5{\times}10^{-5}$ & $+1$ & 0.81 & 0.83 & 0.82\\
+$C_{\rm occ}$ accuracy & 0.900 & $+2$ & 0.94 & 1.00 & 0.97\\
+Rounded $\hat C_{\rm int}$ & 0.887 & & & & \\
+Other gaps (127) & 1.000 & & & & \\
+Band groups & 0.930 & & & & \\
+Chern vector exact & 0.900 & & & & \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{kmrm_training.png}
+\caption{Training history. Classification stays at chance (0.2) until epoch $\approx35$ and then rises sharply; the rounded curvature integral improves steadily from the start.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.49\textwidth]{kmrm_pred_Cm2.png}\hfill
+\includegraphics[width=0.49\textwidth]{kmrm_pred_C0_error.png}
+\caption{Exact, predicted and error fields of two held-out Hamiltonians. Left: $C_{\rm occ}=-2$, correct (integral $-1.962$) although the curvature peak is smoothed. Right: a $C_{\rm occ}=0$ sample misclassified as $+1$ (integral $0.472$).}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\textwidth]{kmrm_dimer_scan.png}
+\caption{Dimerization scan from the $C=-2$ phase. Shaded: half-filling gap below the training threshold $0.25t$.}
+\label{fig:scan}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{kmrm_ribbons.png}
+\caption{Ribbon spectra coloured by weight on the lower edge. The net lower-edge chirality is $-C_{\rm occ}$ at all five Fermi energies tested; the QSH-like and dimer phases have none.}
+\end{figure}
+
+\end{document}
